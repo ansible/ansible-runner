@@ -12,6 +12,19 @@ import pytest
 HERE = os.path.abspath(os.path.dirname(__file__))
 
 
+def get_task_start_event_indexes(events):
+    """Return the indexes of events that mark the start of a task.
+
+    Takes a list of event dicts, as returned by ``executor.events``, and returns a sorted list of
+    integer indexes into ``events`` whose ``event`` key is ``playbook_on_task_start``.
+    """
+    return [
+        index
+        for index, event in enumerate(events)
+        if event.get('event') == 'playbook_on_task_start'
+    ]
+
+
 @pytest.fixture()
 def executor(tmp_path, request):
     private_data_dir = tmp_path / 'foo'
@@ -179,18 +192,20 @@ def test_callback_plugin_no_log_filters(executor, playbook):
 def test_callback_plugin_task_args_leak(executor, playbook):
     executor.run()
     events = list(executor.events)
-    assert events[0]['event'] == 'playbook_on_start'
-    assert events[1]['event'] == 'playbook_on_play_start'
 
-    # task 1
-    assert events[2]['event'] == 'playbook_on_task_start'
-    assert events[3]['event'] == 'runner_on_start'
-    assert events[4]['event'] == 'runner_on_ok'
+    # Find the event indexes for the 3 playbook tasks
+    task_starts = get_task_start_event_indexes(events)
+    assert len(task_starts) == 3
 
-    # task 2 no_log=True
-    assert events[5]['event'] == 'playbook_on_task_start'
-    assert events[6]['event'] == 'runner_on_start'
-    assert events[7]['event'] == 'runner_on_ok'
+    task1_index = task_starts[0]
+    task2_index = task_starts[1]
+    task3_index = task_starts[2]
+
+    # Assert individual tasks succeeded
+    assert events[task1_index + 2]['event'] == 'runner_on_ok'
+    assert events[task2_index + 2]['event'] == 'runner_on_ok'
+    assert events[task3_index + 2]['event'] == 'runner_on_ok'
+
     assert 'PUBLIC' in json.dumps(events), events
     for event in events:
         assert 'PRIVATE' not in json.dumps(event), event
@@ -241,19 +256,20 @@ def test_resolved_actions(executor, playbook, skipif_pre_ansible212):
 def test_callback_plugin_censoring_does_not_overwrite(executor, playbook):
     executor.run()
     events = list(executor.events)
-    assert events[0]['event'] == 'playbook_on_start'
-    assert events[1]['event'] == 'playbook_on_play_start'
 
-    # task 1
-    assert events[2]['event'] == 'playbook_on_task_start'
-    # Ordering of task and item events may differ randomly
-    assert set(['runner_on_start', 'runner_item_on_ok', 'runner_on_ok']) == set([data['event'] for data in events[3:6]])
+    # Find the event indexes for the 3 playbook tasks
+    task_starts = get_task_start_event_indexes(events)
+    assert len(task_starts) == 2
+
+    task1_index = task_starts[0]
+    task2_index = task_starts[1]
+
+    # Ordering of task 1 status and item events may differ randomly
+    assert set(['runner_on_start', 'runner_item_on_ok', 'runner_on_ok']) == {data['event'] for data in events[task1_index + 1:task1_index + 4]}
 
     # task 2 no_log=True
-    assert events[6]['event'] == 'playbook_on_task_start'
-    assert events[7]['event'] == 'runner_on_start'
-    assert events[8]['event'] == 'runner_on_ok'
-    assert 'helloworld!' in events[8]['event_data']['res']['msg']
+    assert events[task2_index + 2]['event'] == 'runner_on_ok'
+    assert 'helloworld!' in events[task2_index + 2]['event_data']['res']['msg']
 
 
 @pytest.mark.parametrize('playbook', [

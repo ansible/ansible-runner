@@ -90,6 +90,9 @@ class RunnerConfig(BaseConfig):
         self.process_isolation_show_paths = process_isolation_show_paths
         self.process_isolation_ro_paths = process_isolation_ro_paths
         self.directory_isolation_path = directory_isolation_base_path
+        # The temporary directory created under directory_isolation_path for a sandboxed run.
+        # Only this directory is removed after the run, never the base path itself.
+        self.directory_isolation_path_actual = None
         self.verbosity = verbosity
         self.suppress_output_file = suppress_output_file
         self.suppress_ansible_output = suppress_ansible_output
@@ -133,6 +136,7 @@ class RunnerConfig(BaseConfig):
 
         if self.sandboxed and self.directory_isolation_path is not None:
             self.directory_isolation_path = tempfile.mkdtemp(prefix='runner_di_', dir=self.directory_isolation_path)
+            self.directory_isolation_path_actual = self.directory_isolation_path
             if os.path.exists(self.project_dir):
                 output.debug(f"Copying directory tree from {self.project_dir} to {self.directory_isolation_path} for working directory isolation")
                 shutil.copytree(self.project_dir, self.directory_isolation_path, dirs_exist_ok=True, symlinks=True)

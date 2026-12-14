@@ -50,6 +50,36 @@ def test_error_code(rc):
     assert exitcode > 0
 
 
+def test_directory_isolation_base_path_not_removed_when_not_sandboxed(rc, tmp_path):
+    # Without process isolation no temp directory is created, so the base path the
+    # user passed in is used as-is and must survive the run.
+    base_path = tmp_path / 'workspace'
+    base_path.mkdir()
+    (base_path / 'keep').write_text('data')
+    rc.directory_isolation_path = str(base_path)
+    rc.directory_isolation_cleanup = True
+    rc.command = ['ls', '-la']
+    status, exitcode = Runner(config=rc).run()
+    assert status == 'successful'
+    assert exitcode == 0
+    assert (base_path / 'keep').exists()
+
+
+def test_directory_isolation_temp_dir_removed(rc, tmp_path):
+    base_path = tmp_path / 'workspace'
+    isolation_dir = base_path / 'runner_di_test'
+    isolation_dir.mkdir(parents=True)
+    rc.directory_isolation_path = str(isolation_dir)
+    rc.directory_isolation_path_actual = str(isolation_dir)
+    rc.directory_isolation_cleanup = True
+    rc.command = ['ls', '-la']
+    status, exitcode = Runner(config=rc).run()
+    assert status == 'successful'
+    assert exitcode == 0
+    assert not isolation_dir.exists()
+    assert base_path.exists()
+
+
 # TODO: matt does not like this test
 def test_job_timeout(rc):
     rc.command = [sys.executable, '-c', 'import time; time.sleep(5)']

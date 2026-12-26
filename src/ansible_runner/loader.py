@@ -105,8 +105,13 @@ class ArtifactLoader:
 
         :return: The absolute path to the file.
         '''
+        env_file = path in ('env/envvars', 'env/extravars', 'env/passwords', 'env/settings')
         if not path.startswith(os.path.sep) or path.startswith('~'):
             path = os.path.expanduser(os.path.join(self.base_path, path))
+        if env_file and not os.path.exists(path):
+            for suffix in ('.yaml', '.yml', '.json'):
+                if os.path.exists(path + suffix):
+                    return path + suffix
         return path
 
     def isfile(self, path: str) -> bool:

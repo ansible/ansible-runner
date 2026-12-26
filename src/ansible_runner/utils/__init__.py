@@ -26,6 +26,7 @@ from io import StringIO
 from typing import Any, Iterator
 
 from ansible_runner.exceptions import ConfigurationError
+from ansible_runner.loader import ArtifactLoader
 
 
 def cleanup_folder(folder: str) -> bool:
@@ -240,9 +241,10 @@ def dump_artifacts(kwargs: dict) -> None:
                 kwargs['inventory'] = os.path.join(path, obj)
 
     if not kwargs.get('suppress_env_files', False):
+        loader = ArtifactLoader(private_data_dir)
         for key in ('envvars', 'extravars', 'passwords', 'settings'):
             obj = kwargs.get(key)
-            if obj and not os.path.exists(os.path.join(private_data_dir, 'env', key)):
+            if obj and not os.path.exists(loader.abspath(f'env/{key}')):
                 path = os.path.join(private_data_dir, 'env')
                 dump_artifact(json.dumps(obj), path, key)
                 kwargs.pop(key)

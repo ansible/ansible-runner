@@ -265,10 +265,9 @@ class RunnerConfig(BaseConfig):
             exec_list.append(self.limit)
 
         if self.loader.isfile('env/extravars'):
+            extravars_path = self.loader.abspath('env/extravars')
             if self.containerized:
-                extravars_path = '/runner/env/extravars'
-            else:
-                extravars_path = self.loader.abspath('env/extravars')
+                extravars_path = f'/runner/env/{os.path.basename(extravars_path)}'
             exec_list.extend(['-e', f'@{extravars_path}'])
 
         if self.extra_vars:

@@ -46,6 +46,7 @@ from ansible_runner.utils import dump_artifact, Bunch, register_for_cleanup
 from ansible_runner.utils.capacity import get_cpu_count, get_mem_in_bytes, ensure_uuid
 from ansible_runner.utils._daemonize import DaemonContext
 from ansible_runner.utils.importlib_compat import importlib_metadata
+from ansible_runner.loader import ArtifactLoader
 from ansible_runner.runner import Runner
 
 VERSION = importlib_metadata.version("ansible_runner")
@@ -418,7 +419,7 @@ def role_manager(vargs):
         env_path = os.path.join(vargs.get('private_data_dir'), 'env')
         env_exists = os.path.exists(env_path)
 
-        envvars_path = os.path.join(vargs.get('private_data_dir'), 'env/envvars')
+        envvars_path = ArtifactLoader(vargs['private_data_dir']).abspath('env/envvars')
         envvars_exists = os.path.exists(envvars_path)
 
         if vargs.get('cmdline'):

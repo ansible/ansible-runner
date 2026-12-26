@@ -287,6 +287,39 @@ def test_generate_ansible_command_extra_vars(mocker, extra_vars, expected):
     assert cmd == expected
 
 
+@pytest.mark.parametrize('suffix', ['.yaml', '.yml', '.json'])
+def test_env_file_suffixes(tmp_path, suffix):
+    env = tmp_path / 'env'
+    env.mkdir()
+    (env / f'envvars{suffix}').write_text('{"RUNNER_TEST": "value"}')
+    (env / f'settings{suffix}').write_text('{"idle_timeout": 10}')
+    (env / f'passwords{suffix}').write_text('{"prompt": "answer"}')
+    extravars = env / f'extravars{suffix}'
+    extravars.write_text('{"key": "value"}')
+
+    rc = RunnerConfig(str(tmp_path), playbook='main.yaml')
+    rc.prepare_env()
+    assert rc.env['RUNNER_TEST'] == 'value'
+    assert rc.idle_timeout == 10
+    assert rc.passwords == {'prompt': 'answer'}
+    assert f'@{extravars}' in rc.generate_ansible_command()
+
+    rc.process_isolation = True
+    rc.process_isolation_executable = 'podman'
+    assert f'@/runner/env/extravars{suffix}' in rc.generate_ansible_command()
+
+
+def test_extensionless_env_file_takes_priority(tmp_path):
+    env = tmp_path / 'env'
+    env.mkdir()
+    (env / 'settings').write_text('idle_timeout: 5')
+    (env / 'settings.yaml').write_text('idle_timeout: 10')
+
+    rc = RunnerConfig(str(tmp_path))
+    rc.prepare_env()
+    assert rc.idle_timeout == 5
+
+
 def test_generate_ansible_command(mocker):
     mocker.patch('os.makedirs', return_value=True)
     mocker.patch('os.path.exists', return_value=True)

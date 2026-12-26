@@ -56,6 +56,9 @@ The **env** directory contains settings and sensitive files that inform certain 
 be found in `the demo env directory <https://github.com/ansible/ansible-runner/tree/devel/demo/env>`_. Each of these files can also be represented by a named
 pipe providing a bit of an extra layer of security. The formatting and expectation of these files differs slightly depending on what they are representing.
 
+For ``envvars``, ``extravars``, ``passwords``, and ``settings``, Runner looks for the name without a suffix first,
+then tries ``.yaml``, ``.yml``, and ``.json`` in that order. For example, you can use ``env/extravars.yml``.
+
 ``env/envvars``
 ---------------
 

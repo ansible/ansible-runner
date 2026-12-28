@@ -352,7 +352,16 @@ class Runner:
             child.close()
             stdout_handle.close()
             stderr_handle.close()
-            self.rc = child.exitstatus if not (self.timed_out or self.canceled) else 254
+            if self.timed_out or self.canceled:
+                self.rc = 254
+            elif child.exitstatus is not None:
+                self.rc = child.exitstatus
+            elif getattr(child, 'signalstatus', None) is not None:
+                # pexpect leaves exitstatus unset when the child is killed by a signal;
+                # use the negative signal number, like subprocess does.
+                self.rc = -child.signalstatus
+            else:
+                self.rc = 254
 
         if self.canceled:
             self.status_callback('canceled')

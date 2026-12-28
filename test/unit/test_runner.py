@@ -4,6 +4,7 @@
 
 import datetime
 import os
+import signal
 import sys
 import json
 from pathlib import Path
@@ -48,6 +49,17 @@ def test_error_code(rc):
     status, exitcode = Runner(config=rc).run()
     assert status == 'failed'
     assert exitcode > 0
+
+
+@pytest.mark.parametrize('runner_mode', ['pexpect', 'subprocess'])
+def test_exit_by_signal(rc, runner_mode):
+    rc.runner_mode = runner_mode
+    rc.command = [sys.executable, '-c', 'import os, signal; os.kill(os.getpid(), signal.SIGKILL)']
+    runner = Runner(config=rc)
+    status, exitcode = runner.run()
+    assert status == 'failed'
+    assert exitcode == -signal.SIGKILL
+    assert (Path(rc.artifact_dir) / 'rc').read_text() == str(-signal.SIGKILL)
 
 
 # TODO: matt does not like this test

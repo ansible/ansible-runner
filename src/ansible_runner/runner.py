@@ -348,11 +348,41 @@ class Runner:
             # invoking one last pump should cover the vast majority of real-world cases.
             child.expect(pexpect.EOF, timeout=5)
 
+            # Reap the child before closing. Older pexpect versions may leave
+            # signalstatus unset after close(), which would mask a signal death as 254.
+            wait = getattr(child, 'wait', None)
+            if callable(wait):
+                try:
+                    wait()
+                except Exception:
+                    pass
+            if (getattr(child, 'exitstatus', None) is None
+                    and getattr(child, 'signalstatus', None) is None
+                    and getattr(child, 'pid', None)):
+                try:
+                    _pid, status = os.waitpid(child.pid, 0)
+                except (OSError, ChildProcessError):
+                    status = None
+                if status is not None:
+                    if os.WIFSIGNALED(status):
+                        child.signalstatus = os.WTERMSIG(status)
+                    elif os.WIFEXITED(status):
+                        child.exitstatus = os.WEXITSTATUS(status)
+
             # close the child to ensure no more output will be written before we close the stream interposers
             child.close()
             stdout_handle.close()
             stderr_handle.close()
-            self.rc = child.exitstatus if not (self.timed_out or self.canceled) else 254
+            if self.timed_out or self.canceled:
+                self.rc = 254
+            elif child.exitstatus is not None:
+                self.rc = child.exitstatus
+            elif getattr(child, 'signalstatus', None) is not None:
+                # pexpect leaves exitstatus unset when the child is killed by a signal;
+                # use the negative signal number, like subprocess does.
+                self.rc = -child.signalstatus
+            else:
+                self.rc = 254
 
         if self.canceled:
             self.status_callback('canceled')

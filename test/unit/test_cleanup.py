@@ -1,6 +1,7 @@
 import os
 import pathlib
 import random
+import subprocess
 import time
 
 import pytest
@@ -45,6 +46,20 @@ def test_cleanup_command_grace_period(tmp_path):
     assert ct == 1
     assert not os.path.exists(old_dir)
     assert os.path.exists(new_dir)
+
+
+def test_cleanup_keeps_running_projects(tmp_path):
+    with subprocess.Popen(['true']) as finished:
+        pass
+
+    # pid 1 belongs to root, so signalling it is not permitted for other users
+    for name, pid in (('own', os.getpid()), ('other_user', 1), ('finished', finished.pid)):
+        path = tmp_path / f'project_{name}'
+        path.mkdir()
+        (path / 'pid').write_text(str(pid))
+
+    assert cleanup_dirs(pattern=str(tmp_path / 'project_*'), grace_period=0) == 1
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['project_other_user', 'project_own']
 
 
 @pytest.mark.parametrize('runtime', ('docker', 'podman'))

@@ -75,20 +75,22 @@ def run_command(cmd: list) -> str:
     return stdout.strip()
 
 
-def is_alive(directory: str) -> int:
+def is_alive(directory: str) -> bool:
     pidfile = os.path.join(directory, 'pid')
 
     try:
         with open(pidfile, 'r') as f:
             pid = int(f.readline())
     except IOError:
-        return 0
+        return False
 
     try:
         os.kill(pid, signal.SIG_DFL)
-        return 0
-    except OSError:
-        return 1
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        pass  # it is running, but as another user
+    return True
 
 
 def project_idents(directory: str) -> list:
